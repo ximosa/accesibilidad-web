@@ -1,8 +1,14 @@
-# Claridad Web — Analizador gratuito de accesibilidad web
+# Webgae — Analizador gratuito de accesibilidad, rendimiento y SEO
 
-Herramienta web independiente construida con **Astro**, **TypeScript** y CSS moderno para analizar la accesibilidad de cualquier página web pública a partir de su URL utilizando la **API de Google PageSpeed Insights (Lighthouse)**.
+Herramienta web independiente construida con **Astro**, **TypeScript** y CSS moderno para analizar cualquier página web pública a partir de su URL utilizando la **API de Google PageSpeed Insights (Lighthouse)** en una sola consulta.
 
-No utiliza base de datos, servicios de pago ni expone claves en el navegador.
+Evalúa:
+- **Accesibilidad** (`ACCESSIBILITY`)
+- **Rendimiento y Core Web Vitals** (`PERFORMANCE` + datos reales CrUX cuando están disponibles)
+- **SEO técnico básico** (`SEO`)
+- **Buenas prácticas** (`BEST_PRACTICES`)
+
+Permite elegir dispositivo (móvil/escritorio), seleccionar categorías y **descargar un informe completo en PDF** con referencias a `webgae.com`. No utiliza base de datos ni expone claves en el navegador.
 
 ## Requisitos
 
@@ -54,13 +60,13 @@ npm run build
 
 ## Seguridad y límites incluidos
 
-- Validación estricta de URL: solo `http:` y `https:`, puertos web estándar y bloqueo de `localhost`, IP privadas, reservadas y resoluciones DNS internas.
-- Limitación de peticiones en memoria por IP (6/min y 30/h) y protección frente a ráfagas globales. *En despliegues serverless multiinstancia, este límite actúa por instancia activa; para tráfico elevado puedes reforzarlo con Vercel Firewall.*
+- Validación estricta de URL y categorías: solo `http:` y `https:`, puertos web estándar, lista cerrada de categorías y bloqueo de `localhost`, IP privadas/reservadas y resoluciones DNS internas.
+- Limitación de peticiones en memoria por IP (6/min y 30/h) y protección frente a ráfagas globales.
 - Comprobación de origen en el backend y campo trampa invisible en el formulario.
 - Renderizado seguro de resultados de Lighthouse sin inyección HTML.
 
 ## Alcance del informe
 
-La puntuación de Lighthouse es una **evaluación automatizada orientativa**. No constituye una certificación de cumplimiento WCAG ni una garantía de conformidad legal. Por ello, el informe separa claramente los problemas detectados, las auditorías superadas y las comprobaciones manuales.
+Las puntuaciones de Lighthouse son **evaluaciones automatizadas orientativas**. En accesibilidad, no constituyen una certificación de cumplimiento WCAG ni una garantía de conformidad legal.
 
 Proyecto impulsado por [Webgae](https://webgae.com/).

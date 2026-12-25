@@ -1,5 +1,9 @@
 export type AnalysisStrategy = 'mobile' | 'desktop';
 
+export type AuditCategoryKey = 'accessibility' | 'performance' | 'seo' | 'best-practices';
+
+export type ScoreStatus = 'good' | 'needs-improvement' | 'poor' | 'unavailable';
+
 export type ImpactLevel = 'critical' | 'serious' | 'moderate' | 'minor' | 'info';
 
 export type ApiErrorCode =
@@ -17,6 +21,7 @@ export type ApiErrorCode =
 export interface AnalyzeRequestPayload {
   url: string;
   strategy: AnalysisStrategy;
+  categories?: AuditCategoryKey[];
   website_confirm?: string;
 }
 
@@ -51,19 +56,42 @@ export interface AnalysisCounts {
   errorAudits: number;
 }
 
-export interface AnalysisReport {
-  requestedUrl: string;
-  finalUrl: string;
-  strategy: AnalysisStrategy;
-  analyzedAt: string;
+export interface CategoryReport {
+  key: AuditCategoryKey;
+  title: string;
   score: number | null;
-  scoreStatus: 'good' | 'needs-improvement' | 'poor' | 'unavailable';
-  lighthouseVersion?: string;
+  scoreStatus: ScoreStatus;
   counts: AnalysisCounts;
   failedAudits: AuditItem[];
   passedAudits: AuditItem[];
   manualAudits: AuditItem[];
   incompleteAudits: AuditItem[];
+}
+
+export interface CoreWebVitalMetric {
+  id: string;
+  label: string;
+  shortLabel: string;
+  value: string;
+  status: ScoreStatus;
+  description: string;
+}
+
+export interface FieldExperienceData {
+  overallCategory: string;
+  metrics: CoreWebVitalMetric[];
+}
+
+export interface AnalysisReport {
+  requestedUrl: string;
+  finalUrl: string;
+  strategy: AnalysisStrategy;
+  analyzedAt: string;
+  lighthouseVersion?: string;
+  selectedCategories: AuditCategoryKey[];
+  categories: Partial<Record<AuditCategoryKey, CategoryReport>>;
+  coreVitals: CoreWebVitalMetric[];
+  fieldExperience?: FieldExperienceData;
   usingApiKey: boolean;
 }
 

@@ -194,6 +194,47 @@ export function validateStrategy(raw: unknown): AnalysisStrategy {
   return raw === 'desktop' ? 'desktop' : 'mobile';
 }
 
+export const ALL_AUDIT_CATEGORIES = [
+  'accessibility',
+  'performance',
+  'seo',
+  'best-practices',
+] as const;
+
+export type ValidatedCategoryKey = (typeof ALL_AUDIT_CATEGORIES)[number];
+
+const ALLOWED_CATEGORY_SET = new Set<string>(ALL_AUDIT_CATEGORIES);
+
+export function validateCategories(
+  raw: unknown,
+): { ok: true; categories: ValidatedCategoryKey[] } | { ok: false; message: string } {
+  if (raw === undefined || raw === null) {
+    return { ok: true, categories: [...ALL_AUDIT_CATEGORIES] };
+  }
+
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return {
+      ok: false,
+      message: 'Selecciona al menos una categoría para analizar.',
+    };
+  }
+
+  const seen = new Set<ValidatedCategoryKey>();
+  for (const item of raw) {
+    if (typeof item !== 'string' || !ALLOWED_CATEGORY_SET.has(item)) {
+      return {
+        ok: false,
+        message: 'Se ha indicado una categoría de análisis no permitida.',
+      };
+    }
+    seen.add(item as ValidatedCategoryKey);
+  }
+
+  // Keep canonical display order
+  const ordered = ALL_AUDIT_CATEGORIES.filter((key) => seen.has(key));
+  return { ok: true, categories: ordered };
+}
+
 export function validatePublicHttpUrl(rawUrl: unknown): ValidationResult {
   if (typeof rawUrl !== 'string') {
     return {

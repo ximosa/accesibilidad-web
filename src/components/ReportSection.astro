@@ -9,49 +9,9 @@
 >
   <div class="container">
     <div class="report-summary-card">
-      <div class="report-top-grid">
-        <div class="score-gauge-box">
-          <svg
-            id="score-svg"
-            class="score-svg"
-            viewBox="0 0 120 120"
-            role="img"
-            aria-label="Puntuación de accesibilidad"
-          >
-            <circle class="score-track" cx="60" cy="60" r="50"></circle>
-            <circle
-              id="score-arc"
-              class="score-arc"
-              cx="60"
-              cy="60"
-              r="50"
-              stroke-dasharray="314.16"
-              stroke-dashoffset="314.16"
-            ></circle>
-            <text
-              id="score-value"
-              class="score-number"
-              x="60"
-              y="59"
-              text-anchor="middle"
-              dominant-baseline="central"
-            >
-              —
-            </text>
-            <text
-              class="score-out-of"
-              x="60"
-              y="81"
-              text-anchor="middle"
-            >
-              de 100
-            </text>
-          </svg>
-          <span id="score-rating-label" class="score-rating-label">Sin puntuación</span>
-        </div>
-
+      <div class="report-header-row">
         <div class="report-meta-block">
-          <p class="report-eyebrow">Informe de accesibilidad automatizado</p>
+          <p class="report-eyebrow">Informe técnico automatizado</p>
           <h2 id="report-heading" class="report-heading">Resultado del análisis</h2>
           <a
             id="report-url"
@@ -61,138 +21,61 @@
             rel="noopener noreferrer"
           ></a>
           <p id="report-meta-line" class="report-meta-line"></p>
-          <p class="disclaimer-note">
-            <strong>Nota importante:</strong> esta puntuación de Lighthouse es una evaluación automatizada orientativa. No constituye una certificación de cumplimiento WCAG ni una garantía de conformidad legal.
-          </p>
-          <div class="report-actions">
-            <button id="download-pdf-btn" type="button" class="pdf-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              Descargar informe PDF
-            </button>
-            <button id="new-analysis-btn" type="button" class="secondary-btn">
-              Analizar otra página
-            </button>
-          </div>
-          <p id="pdf-feedback" class="pdf-feedback" role="status" aria-live="polite" hidden></p>
+        </div>
+
+        <div class="report-actions">
+          <button id="download-pdf-btn" type="button" class="pdf-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Descargar informe PDF
+          </button>
+          <button id="new-analysis-btn" type="button" class="secondary-btn">
+            Analizar otra página
+          </button>
         </div>
       </div>
 
-      <div class="summary-strip" aria-label="Resumen de controles">
-        <div class="summary-metric">
-          <span id="count-failed" class="summary-value" data-tone="danger">0</span>
-          <span class="summary-label">Problemas detectados</span>
-        </div>
-        <div class="summary-metric">
-          <span id="count-passed" class="summary-value" data-tone="good">0</span>
-          <span class="summary-label">Auditorías superadas</span>
-        </div>
-        <div class="summary-metric">
-          <span id="count-manual" class="summary-value">0</span>
-          <span class="summary-label">Revisión manual</span>
-        </div>
-        <div class="summary-metric">
-          <span id="count-not-applicable" class="summary-value">0</span>
-          <span class="summary-label">No aplicables</span>
-        </div>
-      </div>
+      <p id="pdf-feedback" class="pdf-feedback" role="status" aria-live="polite" hidden></p>
 
-      <div id="incomplete-notice" class="incomplete-notice" hidden></div>
-    </div>
+      <!-- Resumen rápido de todas las categorías (pulsar para saltar a la sección) -->
+      <nav
+        id="category-scoreboard"
+        class="category-scoreboard"
+        aria-label="Resumen de categorías analizadas"
+      ></nav>
 
-    <div class="tabs-bar">
-      <div class="tablist" role="tablist" aria-label="Secciones del informe">
-        <button
-          id="tab-failed"
-          class="tab-btn"
-          type="button"
-          role="tab"
-          aria-selected="true"
-          aria-controls="panel-failed"
-          data-tab="failed"
-        >
-          Problemas <span id="tab-count-failed" class="tab-count">(0)</span>
-        </button>
-        <button
-          id="tab-passed"
-          class="tab-btn"
-          type="button"
-          role="tab"
-          aria-selected="false"
-          aria-controls="panel-passed"
-          tabindex="-1"
-          data-tab="passed"
-        >
-          Superadas <span id="tab-count-passed" class="tab-count">(0)</span>
-        </button>
-        <button
-          id="tab-manual"
-          class="tab-btn"
-          type="button"
-          role="tab"
-          aria-selected="false"
-          aria-controls="panel-manual"
-          tabindex="-1"
-          data-tab="manual"
-        >
-          Manuales <span id="tab-count-manual" class="tab-count">(0)</span>
-        </button>
-      </div>
-
-      <div id="impact-filter-wrap" class="filter-wrap">
-        <label for="impact-filter" class="filter-label">Impacto</label>
-        <select id="impact-filter" class="filter-select">
-          <option value="all">Todos los niveles</option>
-          <option value="critical">Crítico</option>
-          <option value="serious">Alto</option>
-          <option value="moderate">Moderado</option>
-          <option value="minor">Menor</option>
-        </select>
-      </div>
-    </div>
-
-    <div
-      id="panel-failed"
-      class="tabpanel"
-      role="tabpanel"
-      aria-labelledby="tab-failed"
-    >
-      <p class="panel-intro">
-        Controles automatizados que no han superado la comprobación de Lighthouse. Se muestran primero los de mayor impacto para facilitar la priorización.
+      <p class="disclaimer-note">
+        <strong>Nota importante:</strong> las puntuaciones de Lighthouse son evaluaciones automatizadas orientativas. En accesibilidad, no constituyen una certificación de cumplimiento WCAG ni una garantía de conformidad legal.
       </p>
-      <div id="failed-container"></div>
     </div>
 
-    <div
-      id="panel-passed"
-      class="tabpanel"
-      role="tabpanel"
-      aria-labelledby="tab-passed"
+    <!-- Métricas de velocidad y Core Web Vitals (cuando se selecciona Rendimiento) -->
+    <section
+      id="vitals-panel"
+      class="vitals-panel"
+      aria-labelledby="vitals-heading"
       hidden
     >
-      <p class="panel-intro">
-        Controles automatizados en los que tu página ya cumple correctamente con las comprobaciones evaluadas por Lighthouse.
-      </p>
-      <div id="passed-container"></div>
-    </div>
+      <div class="vitals-head">
+        <h3 id="vitals-heading" class="vitals-heading">Métricas de carga y Core Web Vitals</h3>
+        <span id="field-summary-text" class="vitals-sub"></span>
+      </div>
 
-    <div
-      id="panel-manual"
-      class="tabpanel"
-      role="tabpanel"
-      aria-labelledby="tab-manual"
-      hidden
-    >
-      <p class="panel-intro">
-        Estas comprobaciones no pueden verificarse de forma automática y no cuentan como errores. Conviene revisarlas manualmente navegando con teclado y lector de pantalla.
-      </p>
-      <div id="manual-container"></div>
-    </div>
+      <div id="lab-vitals-grid" class="vitals-grid"></div>
 
-    <aside class="report-cta" aria-label="Ayuda profesional en accesibilidad web">
+      <div id="field-vitals-wrap" class="field-vitals-wrap" hidden>
+        <p class="field-vitals-title">Datos reales de usuarios en Chrome (CrUX · percentil 75)</p>
+        <div id="field-vitals-grid" class="vitals-grid"></div>
+      </div>
+    </section>
+
+    <!-- Secciones completas para cada categoría analizada -->
+    <div id="categories-sections" class="categories-sections"></div>
+
+    <aside class="report-cta" aria-label="Ayuda profesional en accesibilidad y optimización web">
       <p class="report-cta-text">
         ¿Tu web tiene problemas de accesibilidad? Podemos ayudarte a revisar, mejorar y mantener tu página web.
       </p>

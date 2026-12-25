@@ -3,15 +3,34 @@ import type {
   AnalysisReport,
   AnalysisStrategy,
   ApiErrorCode,
+  AuditCategoryKey,
   AuditItem,
+  CategoryReport,
+  CoreWebVitalMetric,
+  FieldExperienceData,
+  ScoreStatus,
 } from '../types/accessibility';
 import { classifyImpact, getAuditGuidance } from './auditGuidance';
 
 const PAGESPEED_ENDPOINT = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
-const REQUEST_TIMEOUT_MS = 45000;
+const REQUEST_TIMEOUT_MS = 55000;
 const MAX_ELEMENTS_PER_AUDIT = 8;
 const MAX_SNIPPET_LENGTH = 360;
 const MAX_SELECTOR_LENGTH = 220;
+
+const CATEGORY_API_NAMES: Record<AuditCategoryKey, string> = {
+  accessibility: 'ACCESSIBILITY',
+  performance: 'PERFORMANCE',
+  seo: 'SEO',
+  'best-practices': 'BEST_PRACTICES',
+};
+
+const CATEGORY_TITLES: Record<AuditCategoryKey, string> = {
+  accessibility: 'Accesibilidad',
+  performance: 'Rendimiento',
+  seo: 'SEO',
+  'best-practices': 'Buenas prácticas',
+};
 
 interface LighthouseNode {
   snippet?: string;
@@ -22,6 +41,7 @@ interface LighthouseNode {
 
 interface LighthouseAuditDetailItem {
   node?: LighthouseNode;
+  url?: string;
   explanation?: string;
 }
 
@@ -45,6 +65,11 @@ interface LighthouseCategoryAuditRef {
   group?: string;
 }
 
+interface LighthouseCategory {
+  score?: number | null;
+  auditRefs?: LighthouseCategoryAuditRef[];
+}
+
 interface LighthouseResult {
   finalUrl?: string;
   requestedUrl?: string;
@@ -54,17 +79,23 @@ interface LighthouseResult {
     code?: string;
     message?: string;
   };
-  categories?: {
-    accessibility?: {
-      score?: number | null;
-      auditRefs?: LighthouseCategoryAuditRef[];
-    };
-  };
+  categories?: Record<string, LighthouseCategory | undefined>;
   audits?: Record<string, LighthouseAudit>;
+}
+
+interface CruxMetric {
+  percentile?: number;
+  category?: string;
+}
+
+interface LoadingExperience {
+  overall_category?: string;
+  metrics?: Record<string, CruxMetric | undefined>;
 }
 
 interface PageSpeedResponse {
   lighthouseResult?: LighthouseResult;
+  loadingExperience?: LoadingExperience;
   error?: {
     code?: number;
     message?: string;
@@ -103,6 +134,13 @@ function truncate(value: string, maxLength: number): string {
   return `${value.slice(0, maxLength)}…`;
 }
 
+function computeScoreStatus(score: number | null): ScoreStatus {
+  if (score === null) return 'unavailable';
+  if (score >= 90) return 'good';
+  if (score >= 50) return 'needs-improvement';
+  return 'poor';
+}
+
 function extractElements(audit: LighthouseAudit): {
   elements: AffectedElement[];
   totalElements: number;
@@ -113,24 +151,38 @@ function extractElements(audit: LighthouseAudit): {
   for (const item of items) {
     if (!item || typeof item !== 'object') continue;
     const node = item.node;
-    if (!node || typeof node !== 'object') continue;
 
-    const snippet = typeof node.snippet === 'string' ? truncate(node.snippet.trim(), MAX_SNIPPET_LENGTH) : '';
-    const selector =
-      typeof node.selector === 'string'
-        ? truncate(node.selector.trim(), MAX_SELECTOR_LENGTH)
-        : typeof node.nodeLabel === 'string'
-          ? truncate(node.nodeLabel.trim(), MAX_SELECTOR_LENGTH)
+    if (node && typeof node === 'object') {
+      const snippet =
+        typeof node.snippet === 'string'
+          ? truncate(node.snippet.trim(), MAX_SNIPPET_LENGTH)
           : '';
-    const explanation =
-      typeof node.explanation === 'string'
-        ? truncate(node.explanation.trim(), 420)
-        : typeof item.explanation === 'string'
-          ? truncate(item.explanation.trim(), 420)
-          : undefined;
+      const selector =
+        typeof node.selector === 'string'
+          ? truncate(node.selector.trim(), MAX_SELECTOR_LENGTH)
+          : typeof node.nodeLabel === 'string'
+            ? truncate(node.nodeLabel.trim(), MAX_SELECTOR_LENGTH)
+            : '';
+      const explanation =
+        typeof node.explanation === 'string'
+          ? truncate(node.explanation.trim(), 420)
+          : typeof item.explanation === 'string'
+            ? truncate(item.explanation.trim(), 420)
+            : undefined;
 
-    if (!snippet && !selector && !explanation) continue;
-    elements.push({ snippet, selector, explanation });
+      if (snippet || selector || explanation) {
+        elements.push({ snippet, selector, explanation });
+      }
+      continue;
+    }
+
+    // Some performance / best-practice items report resource URLs instead of DOM nodes
+    if (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) {
+      elements.push({
+        selector: 'Recurso',
+        snippet: truncate(item.url.trim(), MAX_SNIPPET_LENGTH),
+      });
+    }
   }
 
   return {
@@ -148,14 +200,32 @@ function buildAuditItem(
   const guidance = getAuditGuidance(audit.id);
   const { elements, totalElements } = extractElements(audit);
 
+  // For performance/SEO numeric audits without explicit weight, derive sensible impact from score
+  let finalImpact = impact;
+  let finalImpactLabel = impactLabel;
+  if (
+    weight === 0 &&
+    (audit.scoreDisplayMode === 'numeric' || audit.scoreDisplayMode === 'metricSavings') &&
+    typeof audit.score === 'number' &&
+    audit.score < 0.9
+  ) {
+    if (audit.score < 0.5) {
+      finalImpact = 'serious';
+      finalImpactLabel = 'Alto';
+    } else {
+      finalImpact = 'moderate';
+      finalImpactLabel = 'Moderado';
+    }
+  }
+
   return {
     id: audit.id,
     title: typeof audit.title === 'string' && audit.title.trim() ? audit.title.trim() : audit.id,
     description: typeof audit.description === 'string' ? audit.description.trim() : '',
     plainSummary: guidance?.plainSummary,
     recommendation: guidance?.recommendation,
-    impact,
-    impactLabel,
+    impact: finalImpact,
+    impactLabel: finalImpactLabel,
     score: typeof audit.score === 'number' ? audit.score : null,
     weight,
     displayValue: typeof audit.displayValue === 'string' ? audit.displayValue.trim() : undefined,
@@ -165,13 +235,253 @@ function buildAuditItem(
   };
 }
 
-function computeScoreStatus(
-  score: number | null,
-): 'good' | 'needs-improvement' | 'poor' | 'unavailable' {
-  if (score === null) return 'unavailable';
-  if (score >= 90) return 'good';
-  if (score >= 50) return 'needs-improvement';
-  return 'poor';
+function parseCategory(
+  key: AuditCategoryKey,
+  lhr: LighthouseResult,
+  auditsMap: Record<string, LighthouseAudit>,
+): CategoryReport | undefined {
+  const category = lhr.categories?.[key];
+  if (!category || typeof category !== 'object') return undefined;
+
+  const rawScore =
+    typeof category.score === 'number'
+      ? Math.round(Math.min(1, Math.max(0, category.score)) * 100)
+      : null;
+
+  const auditRefs = Array.isArray(category.auditRefs) ? category.auditRefs : [];
+
+  const failedAudits: AuditItem[] = [];
+  const passedAudits: AuditItem[] = [];
+  const manualAudits: AuditItem[] = [];
+  const incompleteAudits: AuditItem[] = [];
+
+  let notApplicableCount = 0;
+  let informativeCount = 0;
+  let errorAuditCount = 0;
+
+  for (const ref of auditRefs) {
+    if (!ref || typeof ref.id !== 'string') continue;
+    const audit = auditsMap[ref.id];
+    if (!audit || typeof audit !== 'object') continue;
+
+    const mode = audit.scoreDisplayMode;
+
+    if (mode === 'notApplicable') {
+      notApplicableCount += 1;
+      continue;
+    }
+
+    if (mode === 'manual') {
+      manualAudits.push(buildAuditItem(audit, ref));
+      continue;
+    }
+
+    if (mode === 'error' || (typeof audit.errorMessage === 'string' && audit.errorMessage.trim())) {
+      errorAuditCount += 1;
+      incompleteAudits.push(buildAuditItem(audit, ref));
+      continue;
+    }
+
+    if (mode === 'informative') {
+      informativeCount += 1;
+      continue;
+    }
+
+    if (audit.score === null || typeof audit.score !== 'number') {
+      errorAuditCount += 1;
+      incompleteAudits.push(buildAuditItem(audit, ref));
+      continue;
+    }
+
+    const item = buildAuditItem(audit, ref);
+    if (audit.score >= 0.9) {
+      passedAudits.push(item);
+    } else {
+      failedAudits.push(item);
+    }
+  }
+
+  failedAudits.sort((a, b) => {
+    if (b.weight !== a.weight) return b.weight - a.weight;
+    const scoreA = a.score ?? 1;
+    const scoreB = b.score ?? 1;
+    if (scoreA !== scoreB) return scoreA - scoreB;
+    if (b.totalElements !== a.totalElements) return b.totalElements - a.totalElements;
+    return a.title.localeCompare(b.title, 'es');
+  });
+
+  passedAudits.sort((a, b) => a.title.localeCompare(b.title, 'es'));
+  manualAudits.sort((a, b) => a.title.localeCompare(b.title, 'es'));
+
+  return {
+    key,
+    title: CATEGORY_TITLES[key],
+    score: rawScore,
+    scoreStatus: computeScoreStatus(rawScore),
+    counts: {
+      failed: failedAudits.length,
+      passed: passedAudits.length,
+      manual: manualAudits.length,
+      notApplicable: notApplicableCount,
+      informative: informativeCount,
+      errorAudits: errorAuditCount,
+    },
+    failedAudits,
+    passedAudits,
+    manualAudits,
+    incompleteAudits,
+  };
+}
+
+function extractCoreWebVitals(auditsMap: Record<string, LighthouseAudit>): CoreWebVitalMetric[] {
+  const definitions: Array<{
+    id: string;
+    shortLabel: string;
+    label: string;
+    description: string;
+  }> = [
+    {
+      id: 'largest-contentful-paint',
+      shortLabel: 'LCP',
+      label: 'Renderizado del mayor elemento',
+      description: 'Tiempo hasta mostrar el contenido principal visible. Ideal: <= 2,5 s.',
+    },
+    {
+      id: 'cumulative-layout-shift',
+      shortLabel: 'CLS',
+      label: 'Estabilidad visual',
+      description: 'Mide si los elementos saltan durante la carga. Ideal: <= 0,1.',
+    },
+    {
+      id: 'total-blocking-time',
+      shortLabel: 'TBT',
+      label: 'Tiempo total de bloqueo',
+      description: 'Tiempo en que la página no responde a interacciones. Ideal: <= 200 ms.',
+    },
+    {
+      id: 'first-contentful-paint',
+      shortLabel: 'FCP',
+      label: 'Primer pintado con contenido',
+      description: 'Primer texto o imagen visible al abrir la web. Ideal: <= 1,8 s.',
+    },
+    {
+      id: 'speed-index',
+      shortLabel: 'SI',
+      label: 'Índice de velocidad',
+      description: 'Rapidez con la que se rellena visualmente la pantalla.',
+    },
+    {
+      id: 'server-response-time',
+      shortLabel: 'TTFB',
+      label: 'Respuesta del servidor',
+      description: 'Tiempo que tarda el servidor en responder inicialmente.',
+    },
+  ];
+
+  const metrics: CoreWebVitalMetric[] = [];
+  for (const def of definitions) {
+    const audit = auditsMap[def.id];
+    if (!audit || typeof audit.displayValue !== 'string' || !audit.displayValue.trim()) {
+      continue;
+    }
+
+    const numericScore = typeof audit.score === 'number' ? audit.score : null;
+    const status: ScoreStatus =
+      numericScore === null
+        ? 'unavailable'
+        : numericScore >= 0.9
+          ? 'good'
+          : numericScore >= 0.5
+            ? 'needs-improvement'
+            : 'poor';
+
+    metrics.push({
+      id: def.id,
+      shortLabel: def.shortLabel,
+      label: def.label,
+      value: audit.displayValue.trim(),
+      status,
+      description: def.description,
+    });
+  }
+
+  return metrics;
+}
+
+function mapCruxStatus(category?: string): ScoreStatus {
+  if (category === 'FAST') return 'good';
+  if (category === 'AVERAGE') return 'needs-improvement';
+  if (category === 'SLOW') return 'poor';
+  return 'unavailable';
+}
+
+function mapCruxOverallLabel(category?: string): string {
+  if (category === 'FAST') return 'Buena experiencia real';
+  if (category === 'AVERAGE') return 'Experiencia real mejorable';
+  if (category === 'SLOW') return 'Experiencia real lenta';
+  return 'Datos reales limitados';
+}
+
+function extractFieldExperience(le?: LoadingExperience): FieldExperienceData | undefined {
+  if (!le || !le.metrics || typeof le.metrics !== 'object') return undefined;
+
+  const specs: Array<{
+    key: string;
+    shortLabel: string;
+    label: string;
+    description: string;
+    format: (v: number) => string;
+  }> = [
+    {
+      key: 'LARGEST_CONTENTFUL_PAINT_MS',
+      shortLabel: 'LCP',
+      label: 'Carga principal (usuarios reales)',
+      description: 'Percentil 75 de visitas reales en Chrome.',
+      format: (v) => `${(v / 1000).toFixed(1).replace('.', ',')} s`,
+    },
+    {
+      key: 'INTERACTION_TO_NEXT_PAINT',
+      shortLabel: 'INP',
+      label: 'Respuesta a interacción (real)',
+      description: 'Fluidez real al tocar o hacer clic.',
+      format: (v) => `${Math.round(v)} ms`,
+    },
+    {
+      key: 'CUMULATIVE_LAYOUT_SHIFT_SCORE',
+      shortLabel: 'CLS',
+      label: 'Estabilidad visual (real)',
+      description: 'Saltos de diseño experimentados por usuarios.',
+      format: (v) => (v / 100).toFixed(2).replace('.', ','),
+    },
+    {
+      key: 'FIRST_CONTENTFUL_PAINT_MS',
+      shortLabel: 'FCP',
+      label: 'Primer contenido visible (real)',
+      description: 'Tiempo medio alto hasta ver el primer elemento.',
+      format: (v) => `${(v / 1000).toFixed(1).replace('.', ',')} s`,
+    },
+  ];
+
+  const metrics: CoreWebVitalMetric[] = [];
+  for (const spec of specs) {
+    const raw = le.metrics[spec.key];
+    if (!raw || typeof raw.percentile !== 'number') continue;
+    metrics.push({
+      id: spec.key,
+      shortLabel: spec.shortLabel,
+      label: spec.label,
+      value: spec.format(raw.percentile),
+      status: mapCruxStatus(raw.category),
+      description: spec.description,
+    });
+  }
+
+  if (metrics.length === 0) return undefined;
+
+  return {
+    overallCategory: mapCruxOverallLabel(le.overall_category),
+    metrics,
+  };
 }
 
 function parseUpstreamError(status: number, body: PageSpeedResponse | null): PageSpeedAnalysisError {
@@ -221,17 +531,21 @@ function parseUpstreamError(status: number, body: PageSpeedResponse | null): Pag
   );
 }
 
-export async function runAccessibilityAnalysis(
+export async function runWebAnalysis(
   targetUrl: string,
   strategy: AnalysisStrategy,
+  selectedCategories: AuditCategoryKey[],
 ): Promise<AnalysisReport> {
   const apiKey = getApiKey();
   const params = new URLSearchParams({
     url: targetUrl,
-    category: 'ACCESSIBILITY',
     strategy,
     locale: 'es',
   });
+
+  for (const category of selectedCategories) {
+    params.append('category', CATEGORY_API_NAMES[category]);
+  }
 
   if (apiKey) {
     params.set('key', apiKey);
@@ -287,13 +601,12 @@ export async function runAccessibilityAnalysis(
   }
 
   const lhr = payload?.lighthouseResult;
-  const accessibilityCategory = lhr?.categories?.accessibility;
   const auditsMap = lhr?.audits;
 
-  if (!lhr || !accessibilityCategory || !auditsMap || typeof auditsMap !== 'object') {
+  if (!lhr || !lhr.categories || !auditsMap || typeof auditsMap !== 'object') {
     throw new PageSpeedAnalysisError(
       'INCOMPLETE_RESPONSE',
-      'No se recibieron resultados de accesibilidad válidos para esta página.',
+      'No se recibieron resultados válidos para esta página.',
       502,
     );
   }
@@ -314,75 +627,31 @@ export async function runAccessibilityAnalysis(
     }
   }
 
-  const rawScore =
-    typeof accessibilityCategory.score === 'number'
-      ? Math.round(Math.min(1, Math.max(0, accessibilityCategory.score)) * 100)
-      : null;
+  const categories: Partial<Record<AuditCategoryKey, CategoryReport>> = {};
+  const returnedCategories: AuditCategoryKey[] = [];
 
-  const auditRefs = Array.isArray(accessibilityCategory.auditRefs)
-    ? accessibilityCategory.auditRefs
-    : [];
-
-  const failedAudits: AuditItem[] = [];
-  const passedAudits: AuditItem[] = [];
-  const manualAudits: AuditItem[] = [];
-  const incompleteAudits: AuditItem[] = [];
-
-  let notApplicableCount = 0;
-  let informativeCount = 0;
-  let errorAuditCount = 0;
-
-  for (const ref of auditRefs) {
-    if (!ref || typeof ref.id !== 'string') continue;
-    const audit = auditsMap[ref.id];
-    if (!audit || typeof audit !== 'object') continue;
-
-    const mode = audit.scoreDisplayMode;
-
-    if (mode === 'notApplicable') {
-      notApplicableCount += 1;
-      continue;
-    }
-
-    if (mode === 'manual') {
-      manualAudits.push(buildAuditItem(audit, ref));
-      continue;
-    }
-
-    if (mode === 'error' || (typeof audit.errorMessage === 'string' && audit.errorMessage.trim())) {
-      errorAuditCount += 1;
-      incompleteAudits.push(buildAuditItem(audit, ref));
-      continue;
-    }
-
-    if (mode === 'informative') {
-      informativeCount += 1;
-      continue;
-    }
-
-    if (audit.score === null || typeof audit.score !== 'number') {
-      errorAuditCount += 1;
-      incompleteAudits.push(buildAuditItem(audit, ref));
-      continue;
-    }
-
-    const item = buildAuditItem(audit, ref);
-    if (audit.score >= 1) {
-      passedAudits.push(item);
-    } else {
-      failedAudits.push(item);
+  for (const key of selectedCategories) {
+    const parsed = parseCategory(key, lhr, auditsMap);
+    if (parsed) {
+      categories[key] = parsed;
+      returnedCategories.push(key);
     }
   }
 
-  // Sort failed audits by weight (highest impact first), then affected elements count
-  failedAudits.sort((a, b) => {
-    if (b.weight !== a.weight) return b.weight - a.weight;
-    if (b.totalElements !== a.totalElements) return b.totalElements - a.totalElements;
-    return a.title.localeCompare(b.title, 'es');
-  });
+  if (returnedCategories.length === 0) {
+    throw new PageSpeedAnalysisError(
+      'INCOMPLETE_RESPONSE',
+      'No se pudieron obtener las categorías solicitadas para esta página.',
+      502,
+    );
+  }
 
-  passedAudits.sort((a, b) => a.title.localeCompare(b.title, 'es'));
-  manualAudits.sort((a, b) => a.title.localeCompare(b.title, 'es'));
+  const coreVitals = selectedCategories.includes('performance')
+    ? extractCoreWebVitals(auditsMap)
+    : [];
+  const fieldExperience = selectedCategories.includes('performance')
+    ? extractFieldExperience(payload?.loadingExperience)
+    : undefined;
 
   const finalUrl =
     typeof lhr.finalUrl === 'string' && /^https?:\/\//i.test(lhr.finalUrl)
@@ -394,22 +663,12 @@ export async function runAccessibilityAnalysis(
     finalUrl,
     strategy,
     analyzedAt: typeof lhr.fetchTime === 'string' ? lhr.fetchTime : new Date().toISOString(),
-    score: rawScore,
-    scoreStatus: computeScoreStatus(rawScore),
     lighthouseVersion:
       typeof lhr.lighthouseVersion === 'string' ? lhr.lighthouseVersion : undefined,
-    counts: {
-      failed: failedAudits.length,
-      passed: passedAudits.length,
-      manual: manualAudits.length,
-      notApplicable: notApplicableCount,
-      informative: informativeCount,
-      errorAudits: errorAuditCount,
-    },
-    failedAudits,
-    passedAudits,
-    manualAudits,
-    incompleteAudits,
+    selectedCategories: returnedCategories,
+    categories,
+    coreVitals,
+    fieldExperience,
     usingApiKey: Boolean(apiKey),
   };
 }

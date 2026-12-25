@@ -1,7 +1,8 @@
 import type { APIRoute } from 'astro';
-import { PageSpeedAnalysisError, runAccessibilityAnalysis } from '../../lib/pagespeed';
+import { PageSpeedAnalysisError, runWebAnalysis } from '../../lib/pagespeed';
 import { checkRateLimit, extractClientIp } from '../../lib/rateLimit';
 import {
+  validateCategories,
   validatePublicHttpUrl,
   validateStrategy,
   verifyPublicDnsResolution,
@@ -152,7 +153,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   }
 
   // Allowlist accepted body keys strictly
-  const allowedKeys = new Set(['url', 'strategy', 'website_confirm']);
+  const allowedKeys = new Set(['url', 'strategy', 'categories', 'website_confirm']);
   for (const key of Object.keys(body)) {
     if (!allowedKeys.has(key)) {
       return errorResponse(
@@ -188,9 +189,13 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   }
 
   const strategy = validateStrategy(body.strategy);
+  const categoryResult = validateCategories(body.categories);
+  if (!categoryResult.ok) {
+    return errorResponse('INVALID_REQUEST', categoryResult.message, 400);
+  }
 
   try {
-    const report = await runAccessibilityAnalysis(validation.url, strategy);
+    const report = await runWebAnalysis(validation.url, strategy, categoryResult.categories);
     return jsonResponse({ ok: true, data: report }, 200);
   } catch (err) {
     if (err instanceof PageSpeedAnalysisError) {

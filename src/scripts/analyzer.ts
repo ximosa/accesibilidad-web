@@ -2,7 +2,11 @@ import type {
   AnalysisReport,
   AnalysisStrategy,
   AnalyzeApiResponse,
+  AuditCategoryKey,
   AuditItem,
+  CategoryReport,
+  CoreWebVitalMetric,
+  ScoreStatus,
 } from '../types/accessibility';
 
 type UiStatusState =
@@ -14,8 +18,6 @@ type UiStatusState =
   | 'rate_limited';
 
 type TabKey = 'failed' | 'passed' | 'manual';
-
-const SCORE_CIRCUMFERENCE = 2 * Math.PI * 50; // ~314.159
 
 const form = document.getElementById('analyzer-form') as HTMLFormElement | null;
 const urlInput = document.getElementById('url-input') as HTMLInputElement | null;
@@ -29,40 +31,19 @@ const statusTitle = document.getElementById('status-title') as HTMLParagraphElem
 const statusMessage = document.getElementById('status-message') as HTMLParagraphElement | null;
 
 const reportSection = document.getElementById('report-section') as HTMLElement | null;
-const scoreSvg = document.getElementById('score-svg') as SVGElement | null;
-const scoreArc = document.getElementById('score-arc') as SVGCircleElement | null;
-const scoreValue = document.getElementById('score-value') as SVGTextElement | null;
-const scoreRatingLabel = document.getElementById('score-rating-label') as HTMLSpanElement | null;
 const reportUrlLink = document.getElementById('report-url') as HTMLAnchorElement | null;
 const reportMetaLine = document.getElementById('report-meta-line') as HTMLParagraphElement | null;
 const downloadPdfBtn = document.getElementById('download-pdf-btn') as HTMLButtonElement | null;
 const newAnalysisBtn = document.getElementById('new-analysis-btn') as HTMLButtonElement | null;
 const pdfFeedback = document.getElementById('pdf-feedback') as HTMLParagraphElement | null;
 
-const countFailed = document.getElementById('count-failed') as HTMLSpanElement | null;
-const countPassed = document.getElementById('count-passed') as HTMLSpanElement | null;
-const countManual = document.getElementById('count-manual') as HTMLSpanElement | null;
-const countNotApplicable = document.getElementById('count-not-applicable') as HTMLSpanElement | null;
-const incompleteNotice = document.getElementById('incomplete-notice') as HTMLDivElement | null;
-
-const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-tab]'));
-const tabPanels: Record<TabKey, HTMLElement | null> = {
-  failed: document.getElementById('panel-failed'),
-  passed: document.getElementById('panel-passed'),
-  manual: document.getElementById('panel-manual'),
-};
-const tabCounts: Record<TabKey, HTMLElement | null> = {
-  failed: document.getElementById('tab-count-failed'),
-  passed: document.getElementById('tab-count-passed'),
-  manual: document.getElementById('tab-count-manual'),
-};
-
-const impactFilterWrap = document.getElementById('impact-filter-wrap') as HTMLDivElement | null;
-const impactFilter = document.getElementById('impact-filter') as HTMLSelectElement | null;
-
-const failedContainer = document.getElementById('failed-container') as HTMLDivElement | null;
-const passedContainer = document.getElementById('passed-container') as HTMLDivElement | null;
-const manualContainer = document.getElementById('manual-container') as HTMLDivElement | null;
+const scoreboardEl = document.getElementById('category-scoreboard') as HTMLElement | null;
+const vitalsPanel = document.getElementById('vitals-panel') as HTMLElement | null;
+const labVitalsGrid = document.getElementById('lab-vitals-grid') as HTMLDivElement | null;
+const fieldSummaryText = document.getElementById('field-summary-text') as HTMLSpanElement | null;
+const fieldVitalsWrap = document.getElementById('field-vitals-wrap') as HTMLDivElement | null;
+const fieldVitalsGrid = document.getElementById('field-vitals-grid') as HTMLDivElement | null;
+const categoriesSectionsEl = document.getElementById('categories-sections') as HTMLDivElement | null;
 
 let currentReport: AnalysisReport | null = null;
 let currentReportId = 0;
@@ -181,6 +162,30 @@ function validateClientUrl(value: string): { ok: true; url: string } | { ok: fal
   return { ok: true, url: parsed.toString() };
 }
 
+function getSelectedCategories(): AuditCategoryKey[] {
+  const checkboxes = Array.from(
+    form?.querySelectorAll<HTMLInputElement>('input[name="categories"]:checked') ?? [],
+  );
+  return checkboxes
+    .map((el) => el.value as AuditCategoryKey)
+    .filter((v): v is AuditCategoryKey =>
+      v === 'accessibility' || v === 'performance' || v === 'seo' || v === 'best-practices',
+    );
+}
+
+function getScoreRatingText(status: ScoreStatus): string {
+  switch (status) {
+    case 'good':
+      return 'Buena';
+    case 'needs-improvement':
+      return 'Mejorable';
+    case 'poor':
+      return 'Prioridad alta';
+    default:
+      return 'Sin dato';
+  }
+}
+
 function createStatusSvg(state: UiStatusState): Node {
   if (state === 'preparing' || state === 'analyzing') {
     const spinner = document.createElement('div');
@@ -198,37 +203,29 @@ function createStatusSvg(state: UiStatusState): Node {
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
 
-  const path = document.createElementNS(ns, 'path');
+  const circle = document.createElementNS(ns, 'circle');
+  circle.setAttribute('cx', '12');
+  circle.setAttribute('cy', '12');
+  circle.setAttribute('r', '10');
+  svg.appendChild(circle);
 
   if (state === 'completed') {
     svg.setAttribute('stroke', '#156e3e');
-    const circle = document.createElementNS(ns, 'circle');
-    circle.setAttribute('cx', '12');
-    circle.setAttribute('cy', '12');
-    circle.setAttribute('r', '10');
+    const path = document.createElementNS(ns, 'path');
     path.setAttribute('d', 'm9 12 2 2 4-4');
-    svg.appendChild(circle);
     svg.appendChild(path);
     return svg;
   }
 
   if (state === 'rate_limited') {
     svg.setAttribute('stroke', '#92400e');
-    const circle = document.createElementNS(ns, 'circle');
-    circle.setAttribute('cx', '12');
-    circle.setAttribute('cy', '12');
-    circle.setAttribute('r', '10');
+    const path = document.createElementNS(ns, 'path');
     path.setAttribute('d', 'M12 6v6l4 2');
-    svg.appendChild(circle);
     svg.appendChild(path);
     return svg;
   }
 
   svg.setAttribute('stroke', '#b42318');
-  const circle = document.createElementNS(ns, 'circle');
-  circle.setAttribute('cx', '12');
-  circle.setAttribute('cy', '12');
-  circle.setAttribute('r', '10');
   const line1 = document.createElementNS(ns, 'line');
   line1.setAttribute('x1', '12');
   line1.setAttribute('y1', '8');
@@ -239,7 +236,6 @@ function createStatusSvg(state: UiStatusState): Node {
   line2.setAttribute('y1', '16');
   line2.setAttribute('x2', '12.01');
   line2.setAttribute('y2', '16');
-  svg.appendChild(circle);
   svg.appendChild(line1);
   svg.appendChild(line2);
   return svg;
@@ -352,7 +348,7 @@ function createAuditListItem(
   const head = document.createElement('div');
   head.className = 'audit-head';
 
-  const title = document.createElement('h3');
+  const title = document.createElement('h4');
   title.className = 'audit-title';
   title.textContent = item.title;
 
@@ -360,16 +356,19 @@ function createAuditListItem(
   meta.className = 'audit-meta-text';
   if (mode === 'passed') {
     meta.dataset.impact = 'passed';
-    meta.textContent = 'Superada';
+    meta.textContent = item.displayValue ? `Superada · ${item.displayValue}` : 'Superada';
   } else if (mode === 'manual') {
     meta.dataset.impact = 'info';
     meta.textContent = 'Revisión manual';
   } else {
     meta.dataset.impact = item.impact;
-    meta.textContent =
-      item.totalElements > 0
-        ? `Impacto: ${item.impactLabel} · ${item.totalElements} ${item.totalElements === 1 ? 'elemento' : 'elementos'}`
-        : `Impacto: ${item.impactLabel}`;
+    const parts = [`Impacto: ${item.impactLabel}`];
+    if (item.displayValue) {
+      parts.push(item.displayValue);
+    } else if (item.totalElements > 0) {
+      parts.push(`${item.totalElements} ${item.totalElements === 1 ? 'elemento' : 'elementos'}`);
+    }
+    meta.textContent = parts.join(' · ');
   }
 
   head.appendChild(title);
@@ -409,8 +408,8 @@ function createAuditListItem(
     summary.className = 'elements-summary';
     summary.textContent =
       item.totalElements === 1
-        ? 'Ver elemento HTML afectado'
-        : `Ver elementos HTML afectados (${item.elements.length} de ${item.totalElements})`;
+        ? 'Ver elemento o recurso afectado'
+        : `Ver elementos afectados (${item.elements.length} de ${item.totalElements})`;
     details.appendChild(summary);
 
     const list = document.createElement('ul');
@@ -423,7 +422,7 @@ function createAuditListItem(
       if (el.selector) {
         const selector = document.createElement('p');
         selector.className = 'element-selector';
-        selector.textContent = `Selector: ${el.selector}`;
+        selector.textContent = el.selector === 'Recurso' ? 'Recurso:' : `Selector: ${el.selector}`;
         entry.appendChild(selector);
       }
 
@@ -461,141 +460,392 @@ function createAuditListItem(
   return li;
 }
 
-function renderFailedList(): void {
-  if (!failedContainer || !currentReport) return;
-
-  const filterValue = impactFilter?.value || 'all';
-  const filtered =
-    filterValue === 'all'
-      ? currentReport.failedAudits
-      : currentReport.failedAudits.filter((item) => item.impact === filterValue);
-
-  if (currentReport.failedAudits.length === 0) {
-    failedContainer.replaceChildren(
-      createEmptyState(
-        'No se han detectado problemas automáticos',
-        'Lighthouse no encontró errores en las comprobaciones automatizadas. Recuerda revisar también la pestaña de comprobaciones manuales.',
-      ),
-    );
-    return;
+function buildAuditListElement(
+  items: AuditItem[],
+  mode: 'failed' | 'passed' | 'manual',
+  emptyTitle: string,
+  emptyMessage: string,
+): HTMLElement {
+  if (items.length === 0) {
+    return createEmptyState(emptyTitle, emptyMessage);
   }
-
-  if (filtered.length === 0) {
-    failedContainer.replaceChildren(
-      createEmptyState(
-        'Sin problemas en este nivel de impacto',
-        'Prueba a seleccionar «Todos los niveles» para ver el resto de hallazgos detectados.',
-      ),
-    );
-    return;
-  }
-
   const ul = document.createElement('ul');
   ul.className = 'audit-list';
-  for (const item of filtered) {
-    ul.appendChild(createAuditListItem(item, 'failed'));
+  for (const item of items) {
+    ul.appendChild(createAuditListItem(item, mode));
   }
-  failedContainer.replaceChildren(ul);
+  return ul;
 }
 
-function renderPassedList(): void {
-  if (!passedContainer || !currentReport) return;
+function createCategorySection(cat: CategoryReport): HTMLElement {
+  const section = document.createElement('section');
+  section.id = `section-${cat.key}`;
+  section.className = 'category-section-block';
+  section.setAttribute('aria-labelledby', `heading-${cat.key}`);
 
-  if (currentReport.passedAudits.length === 0) {
-    passedContainer.replaceChildren(
-      createEmptyState(
-        'Sin auditorías superadas disponibles',
-        'No se registraron comprobaciones superadas en este análisis.',
-      ),
-    );
-    return;
-  }
+  // Header row with title, score, and unboxed counts
+  const head = document.createElement('div');
+  head.className = 'category-section-head';
 
-  const ul = document.createElement('ul');
-  ul.className = 'audit-list';
-  for (const item of currentReport.passedAudits) {
-    ul.appendChild(createAuditListItem(item, 'passed'));
-  }
-  passedContainer.replaceChildren(ul);
-}
+  const titleGroup = document.createElement('div');
+  titleGroup.className = 'category-section-title-group';
 
-function renderManualList(): void {
-  if (!manualContainer || !currentReport) return;
+  const heading = document.createElement('h3');
+  heading.id = `heading-${cat.key}`;
+  heading.className = 'category-section-title';
+  heading.textContent = cat.title;
 
-  if (currentReport.manualAudits.length === 0) {
-    manualContainer.replaceChildren(
-      createEmptyState(
-        'No se devolvieron comprobaciones manuales',
-        'Aunque no aparezcan en esta respuesta, siempre conviene revisar manualmente la navegación con teclado y lector de pantalla.',
-      ),
-    );
-    return;
-  }
+  const scoreSpan = document.createElement('span');
+  scoreSpan.className = 'category-section-score';
+  scoreSpan.dataset.status = cat.scoreStatus;
+  scoreSpan.textContent = cat.score === null ? 'Sin puntuación' : `${cat.score}/100 · ${getScoreRatingText(cat.scoreStatus)}`;
 
-  const ul = document.createElement('ul');
-  ul.className = 'audit-list';
-  for (const item of currentReport.manualAudits) {
-    ul.appendChild(createAuditListItem(item, 'manual'));
-  }
-  manualContainer.replaceChildren(ul);
-}
+  titleGroup.appendChild(heading);
+  titleGroup.appendChild(scoreSpan);
 
-function activateTab(tabKey: TabKey): void {
-  for (const btn of tabButtons) {
-    const isActive = btn.dataset.tab === tabKey;
-    btn.setAttribute('aria-selected', String(isActive));
-    btn.tabIndex = isActive ? 0 : -1;
-  }
-
-  (Object.keys(tabPanels) as TabKey[]).forEach((key) => {
-    const panel = tabPanels[key];
-    if (!panel) return;
-    panel.hidden = key !== tabKey;
+  const countsLine = document.createElement('div');
+  countsLine.className = 'active-cat-counts';
+  const countItems = [
+    { value: cat.counts.failed, label: 'problemas' },
+    { value: cat.counts.passed, label: 'superadas' },
+    { value: cat.counts.manual, label: 'manuales' },
+    { value: cat.counts.notApplicable, label: 'no aplicables' },
+  ];
+  countItems.forEach((entry, idx) => {
+    if (idx > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'meta-sep';
+      sep.setAttribute('aria-hidden', 'true');
+      sep.textContent = '·';
+      countsLine.appendChild(sep);
+    }
+    const span = document.createElement('span');
+    const strong = document.createElement('strong');
+    strong.className = 'tabular';
+    strong.textContent = String(entry.value);
+    span.appendChild(strong);
+    span.appendChild(document.createTextNode(` ${entry.label}`));
+    countsLine.appendChild(span);
   });
 
-  if (impactFilterWrap) {
-    impactFilterWrap.hidden = tabKey !== 'failed';
+  head.appendChild(titleGroup);
+  head.appendChild(countsLine);
+  section.appendChild(head);
+
+  // Incomplete notice if any audit could not execute
+  if (cat.counts.errorAudits > 0) {
+    const notice = document.createElement('div');
+    notice.className = 'incomplete-notice';
+    const titles = cat.incompleteAudits.map((a) => a.title).join(', ');
+    notice.textContent = `${cat.counts.errorAudits} ${cat.counts.errorAudits === 1 ? 'comprobación no pudo ejecutarse' : 'comprobaciones no pudieron ejecutarse'} y no se han contabilizado como errores: ${titles}.`;
+    section.appendChild(notice);
+  }
+
+  // Independent accessible tab bar + impact filter per category
+  const tabsBar = document.createElement('div');
+  tabsBar.className = 'tabs-bar';
+
+  const tablist = document.createElement('div');
+  tablist.className = 'tablist';
+  tablist.setAttribute('role', 'tablist');
+  tablist.setAttribute('aria-label', `Resultados de ${cat.title}`);
+
+  const tabDefs: Array<{ key: TabKey; label: string; count: number }> = [
+    { key: 'failed', label: 'Problemas', count: cat.counts.failed },
+    { key: 'passed', label: 'Superadas', count: cat.counts.passed },
+    { key: 'manual', label: 'Manuales', count: cat.counts.manual },
+  ];
+
+  const filterWrap = document.createElement('div');
+  filterWrap.className = 'filter-wrap';
+  const filterId = `impact-filter-${cat.key}`;
+  const filterLabel = document.createElement('label');
+  filterLabel.className = 'filter-label';
+  filterLabel.htmlFor = filterId;
+  filterLabel.textContent = 'Impacto';
+
+  const filterSelect = document.createElement('select');
+  filterSelect.id = filterId;
+  filterSelect.className = 'filter-select';
+  [
+    ['all', 'Todos los niveles'],
+    ['critical', 'Crítico'],
+    ['serious', 'Alto'],
+    ['moderate', 'Moderado'],
+    ['minor', 'Menor'],
+  ].forEach(([val, label]) => {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = label;
+    filterSelect.appendChild(opt);
+  });
+
+  filterWrap.appendChild(filterLabel);
+  filterWrap.appendChild(filterSelect);
+
+  const panels: Record<TabKey, HTMLDivElement> = {
+    failed: document.createElement('div'),
+    passed: document.createElement('div'),
+    manual: document.createElement('div'),
+  };
+
+  const failedContentHost = document.createElement('div');
+  const renderCatFailed = (): void => {
+    const selectedImpact = filterSelect.value;
+    const filtered =
+      selectedImpact === 'all'
+        ? cat.failedAudits
+        : cat.failedAudits.filter((item) => item.impact === selectedImpact);
+
+    const emptyTitle =
+      cat.failedAudits.length === 0
+        ? `No se detectaron problemas automáticos en ${cat.title}`
+        : 'Sin problemas en este nivel de impacto';
+    const emptyMsg =
+      cat.failedAudits.length === 0
+        ? 'Lighthouse no encontró errores en las comprobaciones automatizadas de esta categoría.'
+        : 'Prueba a seleccionar «Todos los niveles» para ver el resto de hallazgos.';
+
+    failedContentHost.replaceChildren(
+      buildAuditListElement(filtered, 'failed', emptyTitle, emptyMsg),
+    );
+  };
+
+  filterSelect.addEventListener('change', renderCatFailed);
+  renderCatFailed();
+
+  // Build panel contents
+  panels.failed.id = `panel-${cat.key}-failed`;
+  panels.failed.className = 'tabpanel';
+  panels.failed.setAttribute('role', 'tabpanel');
+  panels.failed.setAttribute('aria-labelledby', `tab-${cat.key}-failed`);
+  const failedIntro = document.createElement('p');
+  failedIntro.className = 'panel-intro';
+  failedIntro.textContent =
+    'Controles automatizados que no superaron la comprobación de Lighthouse o admiten mejoras. Ordenados por impacto.';
+  panels.failed.appendChild(failedIntro);
+  panels.failed.appendChild(failedContentHost);
+
+  panels.passed.id = `panel-${cat.key}-passed`;
+  panels.passed.className = 'tabpanel';
+  panels.passed.setAttribute('role', 'tabpanel');
+  panels.passed.setAttribute('aria-labelledby', `tab-${cat.key}-passed`);
+  panels.passed.hidden = true;
+  const passedIntro = document.createElement('p');
+  passedIntro.className = 'panel-intro';
+  passedIntro.textContent =
+    'Controles automatizados en los que tu página ya cumple correctamente según Lighthouse.';
+  panels.passed.appendChild(passedIntro);
+  panels.passed.appendChild(
+    buildAuditListElement(
+      cat.passedAudits,
+      'passed',
+      'Sin auditorías superadas disponibles',
+      'No se registraron comprobaciones superadas para esta categoría.',
+    ),
+  );
+
+  panels.manual.id = `panel-${cat.key}-manual`;
+  panels.manual.className = 'tabpanel';
+  panels.manual.setAttribute('role', 'tabpanel');
+  panels.manual.setAttribute('aria-labelledby', `tab-${cat.key}-manual`);
+  panels.manual.hidden = true;
+  const manualIntro = document.createElement('p');
+  manualIntro.className = 'panel-intro';
+  manualIntro.textContent =
+    'Estas comprobaciones requieren revisión humana y no cuentan como errores automáticos.';
+  panels.manual.appendChild(manualIntro);
+  panels.manual.appendChild(
+    buildAuditListElement(
+      cat.manualAudits,
+      'manual',
+      'Sin comprobaciones manuales en esta categoría',
+      'Lighthouse no devolvió revisiones manuales adicionales para esta sección.',
+    ),
+  );
+
+  const buttons: HTMLButtonElement[] = [];
+  const activateCatTab = (target: TabKey): void => {
+    buttons.forEach((b) => {
+      const active = b.dataset.tab === target;
+      b.setAttribute('aria-selected', String(active));
+      b.tabIndex = active ? 0 : -1;
+    });
+    (Object.keys(panels) as TabKey[]).forEach((k) => {
+      panels[k].hidden = k !== target;
+    });
+    filterWrap.hidden = target !== 'failed';
+  };
+
+  tabDefs.forEach((def, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = `tab-${cat.key}-${def.key}`;
+    btn.className = 'tab-btn';
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', String(def.key === 'failed'));
+    btn.setAttribute('aria-controls', panels[def.key].id);
+    btn.tabIndex = def.key === 'failed' ? 0 : -1;
+    btn.dataset.tab = def.key;
+
+    btn.appendChild(document.createTextNode(`${def.label} `));
+    const countSpan = document.createElement('span');
+    countSpan.className = 'tab-count';
+    countSpan.textContent = `(${def.count})`;
+    btn.appendChild(countSpan);
+
+    btn.addEventListener('click', () => activateCatTab(def.key));
+    btn.addEventListener('keydown', (event) => {
+      let nextIdx = -1;
+      if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabDefs.length;
+      if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabDefs.length) % tabDefs.length;
+      if (event.key === 'Home') nextIdx = 0;
+      if (event.key === 'End') nextIdx = tabDefs.length - 1;
+      if (nextIdx !== -1) {
+        event.preventDefault();
+        activateCatTab(tabDefs[nextIdx].key);
+        buttons[nextIdx].focus();
+      }
+    });
+
+    buttons.push(btn);
+    tablist.appendChild(btn);
+  });
+
+  tabsBar.appendChild(tablist);
+  tabsBar.appendChild(filterWrap);
+
+  section.appendChild(tabsBar);
+  section.appendChild(panels.failed);
+  section.appendChild(panels.passed);
+  section.appendChild(panels.manual);
+
+  return section;
+}
+
+function createVitalCard(metric: CoreWebVitalMetric): HTMLElement {
+  const card = document.createElement('div');
+  card.className = 'vital-item';
+
+  const top = document.createElement('div');
+  top.className = 'vital-top';
+
+  const code = document.createElement('span');
+  code.className = 'vital-code';
+  code.textContent = metric.shortLabel;
+
+  const statusText = document.createElement('span');
+  statusText.className = 'vital-status-text';
+  statusText.dataset.status = metric.status;
+  statusText.textContent = getScoreRatingText(metric.status);
+
+  top.appendChild(code);
+  top.appendChild(statusText);
+
+  const val = document.createElement('p');
+  val.className = 'vital-value';
+  val.textContent = metric.value;
+
+  const label = document.createElement('p');
+  label.className = 'vital-label';
+  label.textContent = metric.label;
+
+  card.appendChild(top);
+  card.appendChild(val);
+  card.appendChild(label);
+  return card;
+}
+
+function renderVitalsPanel(report: AnalysisReport): void {
+  if (!vitalsPanel || !labVitalsGrid) return;
+
+  const shouldShow =
+    report.selectedCategories.includes('performance') &&
+    (report.coreVitals.length > 0 || Boolean(report.fieldExperience));
+
+  vitalsPanel.hidden = !shouldShow;
+  if (!shouldShow) return;
+
+  labVitalsGrid.replaceChildren(...report.coreVitals.map(createVitalCard));
+
+  if (fieldSummaryText) {
+    fieldSummaryText.textContent = report.fieldExperience
+      ? report.fieldExperience.overallCategory
+      : 'Datos de laboratorio (Lighthouse)';
+  }
+
+  if (fieldVitalsWrap && fieldVitalsGrid) {
+    if (report.fieldExperience && report.fieldExperience.metrics.length > 0) {
+      fieldVitalsGrid.replaceChildren(...report.fieldExperience.metrics.map(createVitalCard));
+      fieldVitalsWrap.hidden = false;
+    } else {
+      fieldVitalsGrid.replaceChildren();
+      fieldVitalsWrap.hidden = true;
+    }
   }
 }
 
-function getScoreRatingText(status: AnalysisReport['scoreStatus']): string {
-  switch (status) {
-    case 'good':
-      return 'Buena puntuación orientativa';
-    case 'needs-improvement':
-      return 'Necesita mejoras';
-    case 'poor':
-      return 'Prioridad alta de mejora';
-    default:
-      return 'Puntuación no disponible';
+function renderScoreboard(report: AnalysisReport): void {
+  if (!scoreboardEl) return;
+  scoreboardEl.replaceChildren();
+
+  for (const key of report.selectedCategories) {
+    const cat = report.categories[key];
+    if (!cat) continue;
+
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'score-tile';
+
+    const head = document.createElement('div');
+    head.className = 'score-tile-head';
+
+    const name = document.createElement('span');
+    name.className = 'score-tile-name';
+    name.textContent = cat.title;
+
+    const num = document.createElement('span');
+    num.className = 'score-tile-number';
+    num.dataset.status = cat.scoreStatus;
+    num.textContent = cat.score === null ? '—' : String(cat.score);
+
+    head.appendChild(name);
+    head.appendChild(num);
+
+    const meta = document.createElement('span');
+    meta.className = 'score-tile-meta';
+    meta.textContent = `${getScoreRatingText(cat.scoreStatus)} · ${cat.counts.failed} ${cat.counts.failed === 1 ? 'problema' : 'problemas'}`;
+
+    const bar = document.createElement('div');
+    bar.className = 'score-tile-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('div');
+    fill.className = 'score-tile-fill';
+    fill.dataset.status = cat.scoreStatus;
+    fill.style.width = `${cat.score ?? 0}%`;
+    bar.appendChild(fill);
+
+    const jump = document.createElement('span');
+    jump.className = 'score-tile-jump';
+    jump.textContent = 'Ver detalle ↓';
+
+    tile.appendChild(head);
+    tile.appendChild(meta);
+    tile.appendChild(bar);
+    tile.appendChild(jump);
+
+    tile.addEventListener('click', () => {
+      const target = document.getElementById(`section-${key}`);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    scoreboardEl.appendChild(tile);
   }
 }
 
 function renderReport(report: AnalysisReport): void {
   currentReport = report;
   if (!reportSection) return;
-
-  // Score gauge
-  if (scoreArc && scoreValue && scoreRatingLabel && scoreSvg) {
-    const numericScore = report.score;
-    if (typeof numericScore === 'number') {
-      const offset = SCORE_CIRCUMFERENCE * (1 - numericScore / 100);
-      scoreArc.setAttribute('stroke-dashoffset', offset.toFixed(2));
-      scoreValue.textContent = String(numericScore);
-      scoreSvg.setAttribute(
-        'aria-label',
-        `Puntuación de accesibilidad: ${numericScore} de 100. ${getScoreRatingText(report.scoreStatus)}.`,
-      );
-    } else {
-      scoreArc.setAttribute('stroke-dashoffset', SCORE_CIRCUMFERENCE.toFixed(2));
-      scoreValue.textContent = '—';
-      scoreSvg.setAttribute('aria-label', 'Puntuación de accesibilidad no disponible');
-    }
-
-    scoreArc.dataset.status = report.scoreStatus;
-    scoreRatingLabel.dataset.status = report.scoreStatus;
-    scoreRatingLabel.textContent = getScoreRatingText(report.scoreStatus);
-  }
 
   if (reportUrlLink) {
     const safeUrl = isSafeHttpUrl(report.finalUrl) ? report.finalUrl : report.requestedUrl;
@@ -624,34 +874,18 @@ function renderReport(report: AnalysisReport): void {
     });
   }
 
-  if (countFailed) countFailed.textContent = String(report.counts.failed);
-  if (countPassed) countPassed.textContent = String(report.counts.passed);
-  if (countManual) countManual.textContent = String(report.counts.manual);
-  if (countNotApplicable) countNotApplicable.textContent = String(report.counts.notApplicable);
+  renderScoreboard(report);
+  renderVitalsPanel(report);
 
-  if (tabCounts.failed) tabCounts.failed.textContent = `(${report.counts.failed})`;
-  if (tabCounts.passed) tabCounts.passed.textContent = `(${report.counts.passed})`;
-  if (tabCounts.manual) tabCounts.manual.textContent = `(${report.counts.manual})`;
-
-  if (incompleteNotice) {
-    if (report.counts.errorAudits > 0) {
-      const titles = report.incompleteAudits.map((a) => a.title).join(', ');
-      incompleteNotice.textContent = `${report.counts.errorAudits} ${report.counts.errorAudits === 1 ? 'comprobación no pudo ejecutarse' : 'comprobaciones no pudieron ejecutarse'} y no se han contabilizado como errores: ${titles}.`;
-      incompleteNotice.hidden = false;
-    } else {
-      incompleteNotice.hidden = true;
-      incompleteNotice.textContent = '';
+  if (categoriesSectionsEl) {
+    const sections: HTMLElement[] = [];
+    for (const key of report.selectedCategories) {
+      const cat = report.categories[key];
+      if (!cat) continue;
+      sections.push(createCategorySection(cat));
     }
+    categoriesSectionsEl.replaceChildren(...sections);
   }
-
-  if (impactFilter) {
-    impactFilter.value = 'all';
-  }
-
-  renderFailedList();
-  renderPassedList();
-  renderManualList();
-  activateTab('failed');
 
   currentReportId += 1;
   const activeId = currentReportId;
@@ -669,7 +903,6 @@ function renderReport(report: AnalysisReport): void {
       currentPdfFilename = filename;
     })
     .catch(() => {
-      // Fallback: will retry when the user clicks the button
       pdfModulePromise = null;
     });
 }
@@ -700,7 +933,14 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
     return;
   }
 
-  // Reflect normalized URL clearly in the input
+  const categories = getSelectedCategories();
+  if (categories.length === 0) {
+    const msg = 'Selecciona al menos una categoría para analizar (por ejemplo, Accesibilidad o Rendimiento).';
+    setInlineError(msg);
+    setStatus('invalid_url', 'Falta seleccionar categorías', msg);
+    return;
+  }
+
   urlInput.value = clientValidation.url;
 
   if (activeController) {
@@ -721,7 +961,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
     setStatus(
       'analyzing',
       'Analizando página',
-      'Consultando Google PageSpeed Insights. Este proceso suele tardar entre 10 y 30 segundos.',
+      'Consultando Google PageSpeed Insights. Este proceso suele tardar entre 15 y 35 segundos según el número de categorías.',
     );
   }, 600);
 
@@ -736,6 +976,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
       body: JSON.stringify({
         url: clientValidation.url,
         strategy,
+        categories,
         website_confirm: honeypotInput?.value ?? '',
       }),
     });
@@ -770,7 +1011,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
     setStatus(
       'completed',
       'Análisis completado',
-      `Se ha generado el informe para ${payload.data.finalUrl}.`,
+      `Se ha generado el informe completo para ${payload.data.finalUrl}.`,
     );
     renderReport(payload.data);
   } catch (err) {
@@ -798,14 +1039,9 @@ function setupEvents(): void {
     }
   });
 
-  impactFilter?.addEventListener('change', () => {
-    renderFailedList();
-  });
-
   downloadPdfBtn?.addEventListener('click', async () => {
     if (!currentReport || !downloadPdfBtn) return;
 
-    // If PDF for this report is already generated, trigger immediately inside user gesture
     if (currentPdfUrl && currentPdfFilename) {
       triggerBlobDownload(currentPdfUrl, currentPdfFilename);
       showPdfFeedback(
@@ -836,7 +1072,7 @@ function setupEvents(): void {
         currentPdfFilename,
       );
     } catch (err) {
-      console.error('[Claridad Web] Error generando PDF:', err);
+      console.error('[Webgae] Error generando PDF:', err);
       pdfModulePromise = null;
       showPdfFeedback(
         'error',
@@ -859,31 +1095,6 @@ function setupEvents(): void {
       urlInput.focus();
       urlInput.select();
     }, 250);
-  });
-
-  tabButtons.forEach((btn, index) => {
-    btn.addEventListener('click', () => {
-      const key = btn.dataset.tab as TabKey | undefined;
-      if (key) activateTab(key);
-    });
-
-    btn.addEventListener('keydown', (event) => {
-      let nextIndex = -1;
-      if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabButtons.length;
-      if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
-      if (event.key === 'Home') nextIndex = 0;
-      if (event.key === 'End') nextIndex = tabButtons.length - 1;
-
-      if (nextIndex !== -1) {
-        event.preventDefault();
-        const nextBtn = tabButtons[nextIndex];
-        const key = nextBtn.dataset.tab as TabKey | undefined;
-        if (key) {
-          activateTab(key);
-          nextBtn.focus();
-        }
-      }
-    });
   });
 }
 

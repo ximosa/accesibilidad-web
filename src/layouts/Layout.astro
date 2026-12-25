@@ -7,8 +7,8 @@ interface Props {
 }
 
 const {
-  title = 'Claridad Web – Analizador gratuito de accesibilidad web',
-  description = 'Analiza la accesibilidad de cualquier página web gratis y al instante. Obtén un informe claro con problemas detectados, soluciones y guía práctica.',
+  title = 'Webgae – Auditoría web de accesibilidad, rendimiento y SEO',
+  description = 'Analiza gratis la accesibilidad, velocidad, SEO y buenas prácticas de cualquier web. Obtén Core Web Vitals, mejoras claras e informe en PDF.',
 } = Astro.props;
 
 const baseOrigin =
@@ -18,7 +18,7 @@ const canonicalUrl = `${baseOrigin.replace(/\/+$/, '')}${Astro.url.pathname}`;
 const webAppSchema = {
   '@context': 'https://schema.org',
   '@type': 'WebApplication',
-  name: 'Claridad Web',
+  name: 'Webgae',
   url: canonicalUrl,
   inLanguage: 'es',
   applicationCategory: 'DeveloperApplication',
@@ -82,7 +82,7 @@ const faqSchema = {
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_ES" />
-    <meta property="og:site_name" content="Claridad Web" />
+    <meta property="og:site_name" content="Webgae" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
@@ -109,7 +109,22 @@ const faqSchema = {
 
     <header class="site-header">
       <div class="container header-inner">
-        <a href="/" class="brand-link">Claridad Web</a>
+        <a href="/" class="brand-link">
+          <svg
+            class="brand-icon"
+            width="26"
+            height="26"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Webgae</span>
+        </a>
 
         <nav class="site-nav" aria-label="Navegación principal">
           <a href="#analizar" class="nav-link">Analizar</a>
@@ -129,7 +144,7 @@ const faqSchema = {
     <footer class="site-footer">
       <div class="container footer-inner">
         <p class="footer-note">
-          Claridad Web · Herramienta gratuita basada en Google PageSpeed Insights (Lighthouse). Los resultados son orientativos y no sustituyen una auditoría manual.
+          Webgae · Herramienta gratuita basada en Google PageSpeed Insights (Lighthouse). Los resultados son orientativos y no sustituyen una auditoría manual.
         </p>
         <div class="footer-links">
           <a href="#analizar">Analizar</a>

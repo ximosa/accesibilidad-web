@@ -307,6 +307,201 @@ const AUDIT_GUIDANCE: Record<string, AuditGuidanceEntry> = {
     recommendation:
       'Siempre que sea posible usa controles nativos HTML; si son personalizados, asigna el rol ARIA adecuado.',
   },
+  // Performance
+  'render-blocking-resources': {
+    plainSummary:
+      'Hay archivos CSS o JavaScript que retrasan el primer pintado visible de la página.',
+    recommendation:
+      'Carga de forma diferida los scripts no esenciales (defer/async) y deja en línea solo el CSS imprescindible para el contenido inicial.',
+  },
+  'unused-javascript': {
+    plainSummary:
+      'La página descarga código JavaScript que no se utiliza durante la carga inicial.',
+    recommendation:
+      'Elimina librerías innecesarias y divide el código para cargar solo lo que necesita cada página.',
+  },
+  'unused-css-rules': {
+    plainSummary:
+      'Hay reglas de estilo CSS cargadas que no se aplican al contenido visible.',
+    recommendation:
+      'Limpia estilos sobrantes y carga aparte el CSS específico de secciones secundarias.',
+  },
+  'uses-optimized-images': {
+    plainSummary:
+      'Algunas imágenes pesan más de lo necesario y ralentizan la carga en conexiones móviles.',
+    recommendation:
+      'Comprime las fotografías antes de subirlas y ajústalas al tamaño real en el que se muestran.',
+  },
+  'modern-image-formats': {
+    plainSummary:
+      'Existen imágenes en formatos antiguos (JPG/PNG) que podrían pesar menos en WebP o AVIF.',
+    recommendation:
+      'Convierte las imágenes principales a WebP o AVIF manteniendo buena calidad visual.',
+  },
+  'uses-text-compression': {
+    plainSummary:
+      'Los archivos de texto (HTML, CSS, JS) no se están enviando comprimidos.',
+    recommendation:
+      'Activa la compresión Brotli o Gzip en el servidor o CDN.',
+  },
+  'uses-long-cache-ttl': {
+    plainSummary:
+      'Los recursos estáticos no aprovechan una caché duradera en el navegador del visitante.',
+    recommendation:
+      'Configura cabeceras Cache-Control con tiempos amplios para imágenes, fuentes, CSS y JS versionados.',
+  },
+  'offscreen-images': {
+    plainSummary:
+      'Se están descargando imágenes situadas fuera de la pantalla inicial antes de que el usuario baje.',
+    recommendation:
+      'Añade loading="lazy" a las imágenes que no aparecen al principio de la página.',
+  },
+  'properly-sized-images': {
+    plainSummary:
+      'Algunas imágenes tienen dimensiones mucho mayores que el espacio donde se muestran.',
+    recommendation:
+      'Sirve versiones adaptadas al tamaño de pantalla con srcset y sizes.',
+  },
+  'server-response-time': {
+    plainSummary:
+      'El servidor tarda más de lo recomendable en enviar el primer byte de la página (TTFB).',
+    recommendation:
+      'Revisa el rendimiento del hosting, activa caché de página y utiliza una CDN si atiendes visitas de varias zonas.',
+  },
+  'largest-contentful-paint': {
+    plainSummary:
+      'El elemento visual principal (imagen destacada o titular) tarda demasiado en aparecer.',
+    recommendation:
+      'Prioriza la carga del recurso principal (fetchpriority="high"), evita carga diferida en la imagen del hero y reduce recursos bloqueantes.',
+  },
+  'cumulative-layout-shift': {
+    plainSummary:
+      'Algunos elementos se desplazan inesperadamente mientras carga la página.',
+    recommendation:
+      'Reserva siempre width y height en imágenes, vídeos y anuncios para evitar saltos de diseño.',
+  },
+  'total-blocking-time': {
+    plainSummary:
+      'El navegador permanece ocupado ejecutando scripts demasiado tiempo y retrasa la respuesta a los clics.',
+    recommendation:
+      'Reduce el peso de JavaScript, evita tareas largas al inicio y pospón scripts de terceros.',
+  },
+  'font-display': {
+    plainSummary:
+      'El texto puede permanecer invisible mientras se descargan las tipografías externas.',
+    recommendation:
+      'Añade font-display: swap en las reglas @font-face para mostrar texto legible desde el primer instante.',
+  },
+  // SEO
+  'meta-description': {
+    plainSummary:
+      'La página no incluye una descripción meta para los resultados de búsqueda.',
+    recommendation:
+      'Redacta una etiqueta meta description única de entre 120 y 160 caracteres que resuma el contenido.',
+  },
+  'is-crawlable': {
+    plainSummary:
+      'La página está bloqueando la indexación en buscadores mediante noindex o reglas restrictivas.',
+    recommendation:
+      'Si deseas aparecer en Google, elimina la etiqueta noindex y revisa las cabeceras X-Robots-Tag.',
+  },
+  'robots-txt': {
+    plainSummary:
+      'El archivo robots.txt contiene errores de sintaxis o bloqueos incorrectos.',
+    recommendation:
+      'Revisa las directivas de /robots.txt para asegurarte de no impedir el rastreo de páginas importantes.',
+  },
+  canonical: {
+    plainSummary:
+      'La etiqueta canonical no es válida o apunta a una dirección incoherente.',
+    recommendation:
+      'Define una URL canónica absoluta (https://...) que represente la versión principal de cada página.',
+  },
+  'link-text': {
+    plainSummary:
+      'Hay enlaces con textos genéricos como «haz clic aquí» o «leer más» que aportan poco contexto.',
+    recommendation:
+      'Utiliza textos de enlace descriptivos que indiquen claramente el destino (por ejemplo, «Ver servicios de mantenimiento web»).',
+  },
+  hreflang: {
+    plainSummary:
+      'Las etiquetas hreflang de idioma o región contienen códigos o enlaces incorrectos.',
+    recommendation:
+      'Usa códigos ISO válidos (es, en, ca…) y enlaza correctamente las versiones equivalentes de cada página.',
+  },
+  'http-status-code': {
+    plainSummary:
+      'La página devuelve un código de respuesta HTTP de error.',
+    recommendation:
+      'Comprueba que la URL exista y responda con código 200 OK sin redirecciones rotas.',
+  },
+  'font-size': {
+    plainSummary:
+      'Parte del texto tiene un tamaño demasiado pequeño para leerse cómodamente en móvil.',
+    recommendation:
+      'Usa un tamaño base legible (habitualmente 16 px para párrafos) y evita textos menores de 12 px.',
+  },
+  'structured-data': {
+    plainSummary:
+      'Conviene revisar los datos estructurados (Schema.org) para facilitar resultados enriquecidos en buscadores.',
+    recommendation:
+      'Valida el bloque JSON-LD de la página con la prueba de resultados enriquecidos de Google.',
+  },
+  // Best practices
+  'is-on-https': {
+    plainSummary:
+      'La página no utiliza una conexión segura HTTPS en todos sus recursos.',
+    recommendation:
+      'Activa un certificado SSL válido y redirige todo el tráfico HTTP a HTTPS.',
+  },
+  'errors-in-console': {
+    plainSummary:
+      'Se han registrado errores técnicos en la consola del navegador al cargar la página.',
+    recommendation:
+      'Abre las herramientas de desarrollo del navegador (DevTools) para localizar y corregir los fallos de JavaScript o recursos rotos.',
+  },
+  'no-vulnerable-libraries': {
+    plainSummary:
+      'Se detectan librerías JavaScript antiguas con vulnerabilidades conocidas.',
+    recommendation:
+      'Actualiza las dependencias y plugins a sus versiones estables más recientes.',
+  },
+  'image-aspect-ratio': {
+    plainSummary:
+      'Alguna imagen se muestra deformada porque su proporción no coincide con la del archivo original.',
+    recommendation:
+      'Respeta la relación de aspecto natural de la imagen o usa object-fit: cover en CSS.',
+  },
+  'image-size-responsive': {
+    plainSummary:
+      'Algunas imágenes tienen una resolución insuficiente para pantallas de alta densidad.',
+    recommendation:
+      'Sube imágenes con resolución adecuada para pantallas Retina/móviles modernos.',
+  },
+  doctype: {
+    plainSummary:
+      'Falta la declaración <!doctype html> al principio del documento.',
+    recommendation:
+      'Añade <!doctype html> en la primera línea del HTML para evitar el modo de compatibilidad antiguo.',
+  },
+  charset: {
+    plainSummary:
+      'La codificación de caracteres no está declarada correctamente.',
+    recommendation:
+      'Incluye <meta charset="utf-8"> dentro de <head> para mostrar acentos y caracteres especiales correctamente.',
+  },
+  deprecations: {
+    plainSummary:
+      'El código utiliza funciones antiguas del navegador que dejarán de tener soporte.',
+    recommendation:
+      'Sustituye las APIs obsoletas indicadas en el informe por sus alternativas estándar.',
+  },
+  'third-party-cookies': {
+    plainSummary:
+      'Algún recurso externo utiliza cookies de terceros con restricciones crecientes en los navegadores.',
+    recommendation:
+      'Revisa qué scripts de terceros son realmente necesarios y actualízalos a integraciones compatibles.',
+  },
 };
 
 export function getAuditGuidance(auditId: string): AuditGuidanceEntry | undefined {
