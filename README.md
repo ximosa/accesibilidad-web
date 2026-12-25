@@ -1,43 +1,66 @@
-# Astro Starter Kit: Minimal
+# Claridad Web — Analizador gratuito de accesibilidad web
 
-```sh
-npm create astro@latest -- --template minimal
+Herramienta web independiente construida con **Astro**, **TypeScript** y CSS moderno para analizar la accesibilidad de cualquier página web pública a partir de su URL utilizando la **API de Google PageSpeed Insights (Lighthouse)**.
+
+No utiliza base de datos, servicios de pago ni expone claves en el navegador.
+
+## Requisitos
+
+- Node.js `>= 22.23.4`
+- Una clave gratuita de Google PageSpeed Insights API (recomendada en producción)
+
+## Instalación local
+
+```bash
+npm install
+cp .env.example .env
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Edita `.env` y añade tu clave en `PAGESPEED_API_KEY`:
 
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+```env
+PAGESPEED_API_KEY=tu_clave_de_pagespeed_insights
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+Inicia el entorno de desarrollo:
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+```bash
+npm run dev
+```
 
-Any static assets, like images, can be placed in the `public/` directory.
+La aplicación se ejecuta en `http://localhost:3000`.
 
-## 🧞 Commands
+Para comprobar la compilación de producción:
 
-All commands are run from the root of the project, from a terminal:
+```bash
+npm run build
+```
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+## Variables de entorno
 
-## 👀 Want to learn more?
+| Variable | Obligatoria | Descripción |
+| :--- | :--- | :--- |
+| `PAGESPEED_API_KEY` | Recomendada | Clave de Google PageSpeed Insights API. Solo se lee en el servidor (`/api/analyze`). |
+| `APP_URL` | Opcional | URL pública canónica para metadatos SEO y Open Graph en producción. |
 
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+> Sin `PAGESPEED_API_KEY`, el endpoint público de Google puede aplicar límites de cuota más estrictos. Nunca uses prefijos `PUBLIC_` ni `VITE_` ni subas `.env` al repositorio.
+
+## Despliegue en Vercel
+
+1. Sube este repositorio a GitHub.
+2. Importa el proyecto en Vercel (Astro se detecta automáticamente y `astro.config.mjs` activa el adaptador `@astrojs/vercel` cuando `VERCEL` está definido).
+3. En **Project Settings → Environment Variables**, añade `PAGESPEED_API_KEY` (y opcionalmente `APP_URL`).
+4. Despliega el proyecto. La ruta `POST /api/analyze` se publica automáticamente como Vercel Function.
+
+## Seguridad y límites incluidos
+
+- Validación estricta de URL: solo `http:` y `https:`, puertos web estándar y bloqueo de `localhost`, IP privadas, reservadas y resoluciones DNS internas.
+- Limitación de peticiones en memoria por IP (6/min y 30/h) y protección frente a ráfagas globales. *En despliegues serverless multiinstancia, este límite actúa por instancia activa; para tráfico elevado puedes reforzarlo con Vercel Firewall.*
+- Comprobación de origen en el backend y campo trampa invisible en el formulario.
+- Renderizado seguro de resultados de Lighthouse sin inyección HTML.
+
+## Alcance del informe
+
+La puntuación de Lighthouse es una **evaluación automatizada orientativa**. No constituye una certificación de cumplimiento WCAG ni una garantía de conformidad legal. Por ello, el informe separa claramente los problemas detectados, las auditorías superadas y las comprobaciones manuales.
+
+Proyecto impulsado por [Webgae](https://webgae.com/).

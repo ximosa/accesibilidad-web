@@ -1,0 +1,100 @@
+---
+---
+
+<section id="analizar" class="hero-section" aria-labelledby="titulo-principal">
+  <div class="container">
+    <div class="hero-header">
+      <h1 id="titulo-principal" class="hero-title">
+        Analiza la accesibilidad de cualquier página web en segundos
+      </h1>
+      <p class="hero-lead">
+        Introduce una dirección web para detectar barreras de accesibilidad, entender cómo afectan a las personas y recibir recomendaciones claras en español. Sin registro ni instalaciones.
+      </p>
+    </div>
+
+    <form id="analyzer-form" class="analyzer-form" novalidate>
+      <div class="form-grid">
+        <div class="field-group">
+          <label for="url-input" class="field-label">Dirección web (URL)</label>
+          <input
+            id="url-input"
+            name="url"
+            type="url"
+            class="url-input"
+            inputmode="url"
+            autocomplete="url"
+            placeholder="https://ejemplo.com"
+            aria-describedby="url-hint url-error"
+            aria-invalid="false"
+            required
+          />
+        </div>
+
+        <fieldset class="strategy-fieldset">
+          <legend class="strategy-legend">Dispositivo</legend>
+          <div class="segmented-control" role="radiogroup" aria-label="Tipo de dispositivo">
+            <label class="segment-option">
+              <input type="radio" name="strategy" value="mobile" checked />
+              <span class="segment-label">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="7" y="2" width="10" height="20" rx="2" ry="2"></rect>
+                  <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                </svg>
+                Móvil
+              </span>
+            </label>
+            <label class="segment-option">
+              <input type="radio" name="strategy" value="desktop" />
+              <span class="segment-label">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                Escritorio
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <button id="submit-btn" type="submit" class="submit-btn">
+          Analizar web
+        </button>
+      </div>
+
+      <!-- Campo trampa invisible para frenar bots automatizados -->
+      <div class="honeypot-field" aria-hidden="true">
+        <label for="website-confirm">No rellenes este campo</label>
+        <input id="website-confirm" name="website_confirm" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <p id="url-error" class="inline-error" role="alert" hidden></p>
+
+      <p id="url-hint" class="form-hint">
+        <span>Gratuito</span>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <span>Solo direcciones públicas http o https</span>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <span>Evaluación orientativa con Google PageSpeed Insights</span>
+      </p>
+    </form>
+
+    <div
+      id="status-banner"
+      class="status-banner"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      hidden
+    >
+      <div id="status-icon" class="status-icon-wrap" aria-hidden="true"></div>
+      <div class="status-content">
+        <p id="status-title" class="status-title"></p>
+        <p id="status-message" class="status-message"></p>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
